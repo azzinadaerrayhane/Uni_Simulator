@@ -1,0 +1,110 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,booktabs,graphicx}
+\title{Building the Simulator}
+\author{Ketfi Rayene, Azzi Nada Errayhane, Abaoui Rihab}
+\date{Week 4}
+\begin{document}
+\maketitle
+\textbf{Data source.} No campus measurements were collected because the group was on vacation. Inputs are the project's default values or stated assumptions, so the simulator has not been validated against observations.
+
+\section{Random number generator}
+\textbf{Rule (LCG):} $X_{i+1}=16807\,X_i \bmod (2^{31}-1)$, $U_i=X_i/(2^{31}-1)$, seed $X_0\neq0$. With increment 0 and prime modulus $m$, the period is $m-1$ if the multiplier is a primitive root of $m$; 16807 is one for $2^{31}-1$.\\
+\textbf{Small-modulus check} ($m=31$): $a=3$ gives period $30=m-1$ (primitive root); $a=5$ gives only 3, since $5^3=125\equiv1$.
+
+\subsection{Tests on 10\,000 numbers, $\alpha=0.05$}
+$H_0$: the numbers are independent $U(0,1)$; reject if $p<0.05$.
+\begin{itemize}
+\item $\chi^2=\sum_{i=1}^{20}(O_i-E_i)^2/E_i$, with $E_i=500$ and 19 degrees of freedom.
+\item Kolmogorov--Smirnov: $D=\sup_x|F_n(x)-x|$.
+\item Runs up and down: $R$ runs, $E[R]=\frac{2n-1}{3}$, $V[R]=\frac{16n-29}{90}$, $Z=(R-E[R])/\sqrt{V[R]}$.
+\end{itemize}
+\begin{center}\begin{tabular}{lcccccc}\toprule
+Generator & $\chi^2$ & $p$ & $D$ & $p$ & $Z$ (runs) & $p$\\\midrule
+Our LCG & 14.97 & 0.724 & 0.0067 & 0.760 & $-0.767$ & 0.443\\
+Python & 21.66 & 0.302 & 0.0077 & 0.586 & 0.063 & 0.950\\\bottomrule
+\end{tabular}\end{center}
+No test rejects either generator. This does not prove randomness; it only shows no detected defect.
+
+\section{Variate generation}
+\textbf{Exponential (inverse transform):} solving $U=1-e^{-x/m}$ and using $1-U\sim U$ gives $X=-m\ln U$.\\
+\textbf{Normal (Box--Muller):} $X=\mu+\sigma\sqrt{-2\ln U_1}\cos(2\pi U_2)$.\\
+\textbf{Discrete:} return the first $i$ with $U\le\sum_{j\le i}p_j$.
+\begin{center}\begin{tabular}{lll}\toprule
+Sample of 10\,000 & Expected & Obtained\\\midrule
+Exponential, mean 2 & mean 2, sd 2 & 2.02, 2.02\\
+Normal (300, 90) & 300, 90 & 299.6, 91.3\\
+Discrete (.6,.1,.1,.1,.1) & same & .595, .099, .101, .101, .104\\\bottomrule
+\end{tabular}\end{center}
+
+\begin{center}\includegraphics[width=\linewidth]{variates.png}\end{center}
+The histograms follow the theoretical densities (lines and dots).
+
+\section{Discrete-event simulator (SimPy)}
+\subsection{Structure}
+Time is in minutes from 07:30 to 18:00 (630 min). A \emph{source} process creates students, each \emph{student} process moves and uses resources, and a \emph{monitor} records counts every minute. Resources: cafeteria (3), printer (1, at most 10 jobs), labs (90 computers).
+
+\textbf{Arrivals:} exponential gaps with rate $\lambda(t)$. If a gap crosses a rate boundary, we restart at the boundary (valid because the exponential is memoryless). Expected total:
+\[30(15)+90(3)+110(4)+100(3)+100(5)+200(1)=2160.\]
+
+\subsection{Student rules (assumptions)}
+\begin{itemize}
+\item Stay is $N(300,90^2)$, redrawn if below 60 min.
+\item Each student has each of the six sessions with probability 0.5 and then stays in a classroom until it ends. Sessions: 8:00, 9:40, 11:20, 13:00, 14:40, 16:20 (90 min each).
+\item Otherwise the location follows the Week 2 Markov chain every 30 min (less if a class or departure comes first), starting from Outdoor.
+\item In the cafeteria a student buys with probability 0.25; service is Exp(1.2). At each step a print job is sent with probability 0.015; service is Exp(2). Both probabilities are calibrated to approach the default daily demand.
+\item One computer is kept while the student stays in the lab; if none is free the attempt is lost. During sessions only 60 computers are open (one lab reserved). Students already seated are not removed.
+\item Teachers are not simulated. Room capacities are not enforced.
+\end{itemize}
+
+\subsection{One-day results (seed 2026)}
+\begin{center}\begin{tabular}{lc}\toprule
+Arrived / left / present at 18:00 & 2122 / 1473 / 649\\
+Peak students present & 1221\\
+Cafeteria: served, mean and max wait & 393, 0.80 min, 5.65 min\\
+Printer: jobs, rejected & 254, 19 (7.5\%)\\
+Printer: mean and max wait & 7.49 min, 26.5 min\\
+Lab: attempts, lost & 1130, 279 (24.7\%)\\
+Utilisation: cafeteria / printer / labs & 25.6\% / 77.5\% / 56.5\%\\\bottomrule
+\end{tabular}\end{center}
+\begin{center}\includegraphics[width=.9\linewidth]{occupancy.png}\end{center}
+These come from a \textbf{single run}, so they are not conclusions; Week 5 adds replications and confidence intervals.
+
+\textbf{Limits.} Lab demand is much higher than the default 0.5 students/min (about 315 per day), because it comes from the Markov chain and lasts in 30-min steps; this explains the high loss compared with Week 3. Also, the default arrival rates give 2160 entries for 1200 students and 80 teachers, so the data are not fully consistent (re-entries may explain part of it).
+
+\section{Air quality}
+\[\frac{dC}{dt}=\frac{nG\,10^6}{V}-\frac{Q}{V}(C-C_{out}),\quad C(0)=C_{out}=420,\quad n=40,\ G=0.018,\ V=200.\]
+\textbf{Exact solution:} $C(t)=C_{out}+\dfrac{nG\,10^6}{Q}\left(1-e^{-Qt/V}\right)$, $t$ in hours.\\
+\textbf{Euler:} $C_{k+1}=C_k+h f(C_k)$.\\
+\textbf{RK4:} $k_1=f(C_k)$, $k_2=f(C_k+\frac h2k_1)$, $k_3=f(C_k+\frac h2k_2)$, $k_4=f(C_k+hk_3)$, $C_{k+1}=C_k+\frac h6(k_1+2k_2+2k_3+k_4)$.
+
+Step $h=5$ min, duration 1.5 h:
+\begin{center}\begin{tabular}{cccccc}\toprule
+$Q$ (m$^3$/h) & Exact $C(1.5)$ & Euler & RK4 & Max error Euler & Max error RK4\\\midrule
+100 & 4218.96 & 4273.19 & 4218.96 & 54.23 & 0.0001\\
+500 & 1826.13 & 1838.52 & 1826.13 & 60.34 & 0.0099\\
+1000 & 1139.60 & 1139.96 & 1139.60 & 67.91 & 0.093\\
+1500 & 899.99 & 900.00 & 899.99 & 76.93 & 0.370\\\bottomrule
+\end{tabular}\end{center}
+Errors are in ppm, maximum over the session. RK4 (order 4) is far more accurate than Euler (order 1).
+
+\textbf{Minimum ventilation.} $C$ increases with time, so it is enough that $C(1.5)\le1000$:
+\[\frac{720000}{Q}\left(1-e^{-0.0075Q}\right)\le580\ \Rightarrow\ \boxed{Q_{\min}\approx1242\ \mathrm{m^3/h}}\]
+(root 1241.3, rounded up). Closed windows (100) are far from sufficient.
+\begin{center}\includegraphics[width=.75\linewidth]{co2.png}\end{center}
+
+\section{Verification}
+\subsection{Hand simulation: 5 students, 1 counter}
+Rule (FIFO): start$_i=\max(\text{arrival}_i,\text{end}_{i-1})$, end$_i=$ start$_i+$ service$_i$, wait$_i=$ start$_i-$ arrival$_i$.
+\begin{center}\begin{tabular}{cccccccc}\toprule
+Student & Arrival & Service & Start & End & Hand wait & Simulator wait & Simulator end\\\midrule
+1&0&3&0&3&0&0&3\\2&1&2&3&5&2&2&5\\3&2&1&5&6&3&3&6\\4&6&2&6&8&0&0&8\\5&7&1&8&9&1&1&9\\\bottomrule
+\end{tabular}\end{center}
+The results are identical. This checks the queueing function, not the movement rules.
+
+\subsection{Conservation}
+$2122=1473+649$. The 649 present also equal the sum of the five location counters (checked by an \texttt{assert}).
+
+\section*{Reproducibility and AI declaration}
+In \texttt{src/week4}: \texttt{python rng.py}, \texttt{python simulator.py}, \texttt{python co2.py}. An AI assistant (Claude) helped write the code and text.
+\end{document}
