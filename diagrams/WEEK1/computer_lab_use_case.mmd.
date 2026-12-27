@@ -1,0 +1,31 @@
+
+flowchart LR
+    Student([Student])
+    Teacher([Teacher])
+    Technician([Lab Technician])
+
+    subgraph System["Computer Laboratory System"]
+        UC1([Start Computer])
+        UC2([Login])
+        UC3([Run Applications])
+        UC4([Access Learning Resources])
+        UC5([Logout])
+        UC6([Shutdown Computer])
+        UC7([Monitor Usage])
+        UC8([Install Software])
+        UC9([Maintain Computer])
+    end
+
+    Student --> UC1
+    Student --> UC2
+    Student --> UC3
+    Student --> UC4
+    Student --> UC5
+    Student --> UC6
+
+    Teacher --> UC7
+    Teacher --> UC4
+
+    Technician --> UC8
+    Technician --> UC9
+    Technician --> UC7
