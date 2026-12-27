@@ -1,0 +1,176 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb,booktabs,xcolor,tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\newcommand{\todo}{\textcolor{red}{[fill]}}
+\title{Analytical Models: Queues, Operational Laws and Petri Nets}
+\author{Group members: \todo}
+\date{Week 3}
+\begin{document}
+\maketitle
+These models give reference values for validating the simulator. All inputs are the \emph{default values} of the project unless marked \emph{assumed}. Times are in minutes.
+
+\section{Common rules}
+A queue $A/S/c/K$ is described by arrival law, service law, number of servers and capacity; $M$ means exponential (Poisson arrivals). Let $\lambda$ be the arrival rate, $\mu=1/E[S]$ the service rate, $a=\lambda/\mu$ the offered load and $\pi_n$ the steady-state probability of $n$ customers. Queues here are birth--death chains: in steady state the flow from $n$ to $n+1$ equals the flow back,
+\[\lambda_n\pi_n=\mu_{n+1}\pi_{n+1},\qquad \sum_n\pi_n=1.\]
+Little's law: $L=\lambda_{\mathrm{eff}}W$ and $L_q=\lambda_{\mathrm{eff}}W_q$.
+
+\section{Cafeteria at noon: M/M/c}
+\textbf{Data:} $\lambda=2$, $E[S]=1.2$, $\mu=1/1.2=0.8333$, $c=3$, $a=2.4$. FIFO, unlimited queue.
+Here $\mu_n=\min(n,c)\mu$, so $\pi_n=\frac{a^n}{n!}\pi_0$ for $n\le c$ and $\pi_n=\frac{a^n}{c!\,c^{n-c}}\pi_0$ for $n>c$.
+
+\textbf{Stability:} $\rho=a/c=2.4/3=0.8<1$.
+
+\textbf{Empty system:}
+\[\pi_0=\Big[\sum_{n=0}^{c-1}\frac{a^n}{n!}+\frac{a^c}{c!(1-\rho)}\Big]^{-1}=[1+2.4+2.88+11.52]^{-1}=\tfrac1{17.8}=0.0562.\]
+\textbf{Probability of waiting (Erlang C):}
+\[P_w=\frac{a^c}{c!(1-\rho)}\pi_0=11.52\times0.0562=0.6472.\]
+\textbf{Queue length and times:}
+\[L_q=P_w\frac{\rho}{1-\rho}=0.6472\times4=2.589,\qquad W_q=\frac{L_q}{\lambda}=1.294\text{ min},\]
+\[W=W_q+\frac1\mu=2.494\text{ min},\qquad L=\lambda W=4.99.\]
+
+\textbf{Number of counters} for $W_q<2$ min:
+\begin{center}\begin{tabular}{cccccc}\toprule
+$c$ & $\rho$ & $P_w$ & $L_q$ & $W_q$ (min) & $W$ (min)\\\midrule
+2 & 1.20 & -- & \multicolumn{3}{c}{unstable (queue grows without limit)}\\
+3 & 0.80 & 0.647 & 2.589 & 1.294 & 2.494\\
+4 & 0.60 & 0.287 & 0.431 & 0.215 & 1.415\\
+5 & 0.48 & 0.114 & 0.105 & 0.052 & 1.252\\\bottomrule
+\end{tabular}\end{center}
+\textbf{Conclusion:} 3 counters are the minimum and meet the target. A fourth reduces $W_q$ by a factor of 6. Limit: the peak lasts only 2 h (11:30--13:30), so steady state is an approximation.
+
+\section{Printing service: M/M/1/K}
+\textbf{Data:} $\lambda=0.4$, $\mu=0.5$, $\rho=0.8$, $K=10$ (waiting and in service).
+Balance gives $\pi_n=\rho^n\pi_0$ for $0\le n\le K$; normalising the geometric sum,
+\[\pi_0=\frac{1-\rho}{1-\rho^{K+1}}=\frac{0.2}{1-0.8^{11}}=0.2188.\]
+\begin{center}\small\begin{tabular}{c*{11}{c}}\toprule
+$n$&0&1&2&3&4&5&6&7&8&9&10\\
+$\pi_n$&.219&.175&.140&.112&.090&.072&.057&.046&.037&.029&.023\\\bottomrule
+\end{tabular}\end{center}
+\textbf{Rejection} (a Poisson arrival sees the time averages): $P_{\mathrm{rej}}=\pi_{10}=0.0235$.
+
+\textbf{Throughput:} $X=\lambda(1-\pi_K)=0.4\times0.9765=0.3906$ jobs/min.
+
+\textbf{Mean number and time} (accepted jobs):
+\[L=\sum_{n=0}^{K}n\pi_n=2.966,\quad W=\frac{L}{X}=7.59\text{ min},\quad W_q=W-\frac1\mu=5.59\text{ min}.\]
+\textbf{Capacity for $P_{\mathrm{rej}}<1\%$:} $\pi_{13}=1.15\%$ when $K=13$ and $\pi_{14}=0.91\%$ when $K=14$, so the smallest value is $\boxed{K=14}$.
+
+\section{Free-access computers: M/M/c/c}
+\textbf{Data:} $\lambda=0.5$, $E[S]=45$, $a=22.5$ Erlang. A student who finds no free computer leaves. \emph{Assumed:} the computers form one common pool.
+Balance gives $\pi_n=\pi_0a^n/n!$ for $n\le c$, so the blocking probability (Erlang B) is
+\[B(c,a)=\frac{a^c/c!}{\sum_{n=0}^{c}a^n/n!},\]
+computed with the stable recursion $B(0)=1$, $B(n)=\dfrac{a\,B(n-1)}{n+a\,B(n-1)}$. For example, $B(1)=22.5/23.5=0.957$ and $B(2)=21.54/23.54=0.915$.
+\begin{center}\begin{tabular}{cccc}\toprule
+Computers $c$ & $B$ & Busy computers $a(1-B)$ & Utilisation\\\midrule
+30 & $2.47\times10^{-2}$ & 21.94 & 73.1\%\\
+60 & $2.75\times10^{-11}$ & 22.50 & 37.5\%\\
+90 & $5.66\times10^{-27}$ & 22.50 & 25.0\%\\\bottomrule
+\end{tabular}\end{center}
+With one lab (30), about 1 student in 40 finds no computer. Erlang B depends on the service law only through its mean.
+
+\section{Operational laws}
+These laws use observed quantities over a period $T$ and need no probability law. With $A$ arrivals, $C$ completions, $B_i$ busy time of server $i$: $\lambda=A/T$, $X=C/T$, $U=\sum_iB_i/(cT)$, $S=\sum_iB_i/C$.
+Utilisation law: $U=XS/c$. Little's law: $N=XR$, with $R$ the time in the system.
+
+\textbf{Consistency with the queue models:}
+\begin{center}\begin{tabular}{lcc}\toprule
+Service & $U=XS/c$ & $N=XR$\\\midrule
+Cafeteria & $2\times1.2/3=0.80$ & $2\times2.494=4.99$\\
+Printer & $0.3906\times2=0.781=1-\pi_0$ & $0.3906\times7.59=2.97$\\\bottomrule
+\end{tabular}\end{center}
+\textbf{Measured data (Week 1):}
+\begin{center}\begin{tabular}{lccc}\toprule
+Cafeteria quantity & Measured & Model & Difference\\\midrule
+$T$, $C$, $\sum B_i$, open counters $c$ & \todo & -- & --\\
+$X=C/T$ & \todo & 2 & \todo\\
+$S=\sum B_i/C$ & \todo & 1.2 & \todo\\
+$U=XS/c$ & \todo & 0.80 & \todo\\
+$R$ (mean time in system) & \todo & 2.49 & \todo\\
+$N=XR$ & \todo & 4.99 & \todo\\\bottomrule
+\end{tabular}\end{center}
+Possible causes of differences, to check against the data: short observation period, rate varying within the period, non-exponential service, number of open counters, students leaving the queue.
+
+\section{Petri net of one lab}
+\subsection{Definition}
+A net is $(P,T,Pre,Post)$ with initial marking $M_0$. Transition $t$ is enabled if $M\ge Pre(\cdot,t)$; firing it gives $M'=M+C(\cdot,t)$, where $C=Post-Pre$.
+
+Places: $O$ open for free access, $D$ draining (session announced, students leaving), $S$ session running, $A$ technician available, $W$ technician away, $F$ free computers, $B$ busy computers. $M=(O,D,S,A,W,F,B)$ and $M_0=(1,0,0,1,0,N,0)$.
+
+Transitions: $t_1$ announce session (needs lab open \emph{and} technician: synchronisation), $t_2$ start (needs all $N$ computers free), $t_3$ end, $t_4$ student sits, $t_5$ student leaves, $t_6$ technician leaves, $t_7$ technician returns, $t_8$ student asked to leave. The draining place stops new students, so a session cannot be blocked forever.
+
+\begin{center}\begin{tikzpicture}[>=Stealth,p/.style={circle,draw,minimum size=8mm},t/.style={rectangle,draw,fill=black!10,minimum size=6mm}]
+\node[p](O)at(0,0){$O$};\node[t](t1)at(2.5,0){$t_1$};\node[p](D)at(5,0){$D$};\node[t](t2)at(7.5,0){$t_2$};\node[p](S)at(10,0){$S$};
+\node[t](t3)at(5,1.6){$t_3$};\node[p](A)at(2.5,-1.8){$A$};\node[t](t6)at(1,-2.8){$t_6$};\node[p](W)at(-.5,-1.8){$W$};\node[t](t7)at(1,-1){$t_7$};
+\node[p](F)at(7.5,-2){$F$};\node[t](t4)at(5,-3){$t_4$};\node[p](B)at(7.5,-4.2){$B$};\node[t](t5)at(9.5,-3){$t_5$};\node[t](t8)at(10,-4.8){$t_8$};
+\draw[->](O)--(t1);\draw[->](A)--(t1);\draw[->](t1)--(D);\draw[->](D)--(t2);\draw[->](t2)--(S);
+\draw[->](S)|-(t3);\draw[->](t3)-|(O);\draw[->](t3)--(A);
+\draw[->](A)--(t6);\draw[->](t6)--(W);\draw[->](W)--(t7);\draw[->](t7)--(A);
+\draw[<->](F)--node[right]{$N$}(t2);\draw[->](F)--(t4);\draw[->](t4)--(B);\draw[<->](O)--(t4);
+\draw[->](B)--(t5);\draw[->](t5)--(F);\draw[->](B)--(t8);\draw[->](t8)to[bend right=55](F);\draw[<->](D)to[out=-20,in=115](t8);
+\end{tikzpicture}\\A double arrow is a read arc (one arc in each direction).\end{center}
+
+\subsection{Matrices}
+Rows are places, columns $t_1,\dots,t_8$.
+\newcommand{\m}[1]{\begin{pmatrix}#1\end{pmatrix}}
+\[Pre=\m{1&0&0&1&0&0&0&0\\0&1&0&0&0&0&0&1\\0&0&1&0&0&0&0&0\\1&0&0&0&0&1&0&0\\0&0&0&0&0&0&1&0\\0&N&0&1&0&0&0&0\\0&0&0&0&1&0&0&1}
+\quad Post=\m{0&0&1&1&0&0&0&0\\1&0&0&0&0&0&0&1\\0&1&0&0&0&0&0&0\\0&0&1&0&0&0&1&0\\0&0&0&0&0&1&0&0\\0&N&0&0&1&0&0&1\\0&0&0&1&0&0&0&0}\]
+\[C=Post-Pre=\m{-1&0&1&0&0&0&0&0\\1&-1&0&0&0&0&0&0\\0&1&-1&0&0&0&0&0\\-1&0&1&0&0&-1&1&0\\0&0&0&0&0&1&-1&0\\0&0&0&-1&1&0&0&1\\0&0&0&1&-1&0&0&-1}\]
+Read arcs cancel in $C$, so enabling must be tested with $Pre$.
+
+\subsection{Reachability graph ($N=2$)}
+\begin{center}\small\begin{tabular}{clclc l}\toprule
+$M_0$&$(1,0,0,1,0,2,0)$&$M_4$&$(0,0,1,0,0,2,0)$&$M_8$&$(0,1,0,0,0,0,2)$\\
+$M_1$&$(0,1,0,0,0,2,0)$&$M_5$&$(0,1,0,0,0,1,1)$&$M_9$&$(1,0,0,0,1,0,2)$\\
+$M_2$&$(1,0,0,1,0,1,1)$&$M_6$&$(1,0,0,1,0,0,2)$&&\\
+$M_3$&$(1,0,0,0,1,2,0)$&$M_7$&$(1,0,0,0,1,1,1)$&&\\\bottomrule
+\end{tabular}\end{center}
+\begin{center}\begin{tikzpicture}[>=Stealth,n/.style={circle,draw,inner sep=2pt},every node/.append style={font=\small}]
+\node[n](M4)at(-3,1){$M_4$};
+\node[n](M1)at(0,2.4){$M_1$};\node[n](M5)at(3,2.4){$M_5$};\node[n](M8)at(6,2.4){$M_8$};
+\node[n](M0)at(0,0){$M_0$};\node[n](M2)at(3,0){$M_2$};\node[n](M6)at(6,0){$M_6$};
+\node[n](M3)at(0,-2.4){$M_3$};\node[n](M7)at(3,-2.4){$M_7$};\node[n](M9)at(6,-2.4){$M_9$};
+\foreach \a/\b in {M0/M2,M2/M6,M3/M7,M7/M9}{\draw[->](\a)to[bend left=12]node[above]{$t_4$}(\b);\draw[->](\b)to[bend left=12]node[below]{$t_5$}(\a);}
+\foreach \a/\b in {M0/M3,M2/M7,M6/M9}{\draw[->](\a)to[bend left=12]node[right]{$t_6$}(\b);\draw[->](\b)to[bend left=12]node[left]{$t_7$}(\a);}
+\foreach \a/\b in {M0/M1,M2/M5,M6/M8}{\draw[->](\a)--node[right]{$t_1$}(\b);}
+\draw[->](M8)--node[above]{$t_5,t_8$}(M5);\draw[->](M5)--node[above]{$t_5,t_8$}(M1);
+\draw[->](M1)--node[above]{$t_2$}(M4);\draw[->](M4)--node[below]{$t_3$}(M0);
+\end{tikzpicture}\end{center}
+
+\subsection{Properties}
+\textbf{P-invariants} are solutions $y\ge0$ of $y^TC=0$; then $y^TM=y^TM_0$. $C$ has rank 4 with 7 places, giving 3 independent invariants:
+\begin{align*}
+O+D+S&=1 &&\text{(the lab is in exactly one mode)}\\
+F+B&=N &&\text{(computers are conserved)}\\
+A+W+D+S&=1 &&\text{(one technician)}
+\end{align*}
+\textbf{Bounded:} every place appears in an invariant; all places are 1-bounded except $F,B$ (bound $N$). The net is therefore not safe for $N>1$.\\
+\textbf{No deadlock:} each of the 10 markings has at least one enabled transition.\\
+\textbf{Live and reversible:} the graph is strongly connected and each transition labels an arc, so every transition can fire again from any reachable marking.\\
+\textbf{Safety:} $S=1$ is only reached through $t_2$, which requires $B=0$; $t_4$ requires $O=1$. So no free-access student is present during a session.
+
+\section{Stochastic Petri net}
+Each transition gets an exponential firing delay. The reachability graph is then a continuous-time Markov chain (CTMC): $q_{ij}$ is the sum of rates of transitions leading from $M_i$ to $M_j$, $q_{ii}=-\sum_{j\ne i}q_{ij}$, and we solve $\pi Q=0$, $\sum_i\pi_i=1$.
+\begin{center}\begin{tabular}{llc}\toprule
+Transition & Meaning of mean delay (min) & Rate (/min)\\\midrule
+$t_1$ & 90 before a session is announced (\emph{assumed}) & 1/90\\
+$t_2$ & 1 to start once empty (\emph{assumed}) & 1\\
+$t_3$ & session of 90 (timetable) & 1/90\\
+$t_4$ & arrivals $0.5/3$ per lab (\emph{assumed} equal split) & 1/6\\
+$t_5$ & stay of 45, each of $B$ students & $B/45$\\
+$t_6,t_7$ & away every 120, for 15 (\emph{assumed}) & 1/120, 1/15\\
+$t_8$ & leaves 5 after the announcement (\emph{assumed}), each & $B/5$\\\bottomrule
+\end{tabular}\end{center}
+For $N=2$, for example, row $M_0$ of $Q$ is $q_{01}=1/90$, $q_{02}=1/6$, $q_{03}=1/120$, $q_{00}=-(1/90+1/6+1/120)$.
+
+For the real lab, $N=30$, there are $3\times31+1=94$ markings, solved numerically:
+\[P(\text{open})=0.502,\qquad P(\text{draining})=0.051,\qquad \boxed{P(\text{session})=0.446}.\]
+\textbf{Hand check (renewal cycle).} A cycle is open $\to$ draining $\to$ session. In the open mode the technician alternates between $A$ and $W$. Starting from $A$, the expected time to announcement is $90\,(1+15/120)=101.25$. Mean session is 90, and the numerical solution gives a mean draining time of 10.35. Hence
+\[\pi_S=\frac{90}{101.25+10.35+90}=0.446.\]
+This fraction depends directly on the assumed rates.
+
+\section*{Summary}
+The cafeteria needs at least 3 counters ($W_q=1.29$ min). The printer needs $K=14$ to reject less than 1\% of jobs. One lab of 30 computers blocks 2.5\% of free-access students. With the assumed rates, a lab is in session 45\% of the time.
+
+\section*{Reproducibility and AI declaration}
+Numerical values: \texttt{python3 week3.py}. An AI assistant (Claude) helped build the models, calculations, code and text; the group has checked them. \textit{(Keep the last clause only once you have.)}
+\end{document}
