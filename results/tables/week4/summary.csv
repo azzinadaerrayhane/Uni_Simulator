@@ -1,0 +1,14 @@
+measure,value
+arrived,2122
+left,1473
+present_at_18h,649
+cafe_served,393
+cafe_mean_wait_min,0.798
+print_jobs,254
+print_rejected,19
+print_mean_wait_min,7.487
+lab_attempts,1130
+lab_lost,279
+cafe_utilisation,0.2556
+print_utilisation,0.7746
+lab_utilisation,0.5646
