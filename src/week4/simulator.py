@@ -4,7 +4,7 @@ import numpy as np
 import simpy
 import matplotlib; matplotlib.use("Agg")
 import matplotlib.pyplot as plt
-from rng import LCG
+from src.week4.rng import LCG
 
 END = 630
 RATES = [(30,15), (120,3), (230,4), (330,3), (430,5), (630,1)]   # (end, students/min)
