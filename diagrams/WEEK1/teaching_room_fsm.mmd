@@ -1,0 +1,13 @@
+
+stateDiagram-v2
+    [*] --> Free
+
+    Free --> Reserved : Timetable reservation
+    Reserved --> Occupied : Class starts
+    Occupied --> Free : Class ends
+
+    Free --> OutOfService : Maintenance required
+    Reserved --> OutOfService : Equipment failure
+    Occupied --> OutOfService : Emergency or failure
+
+    OutOfService --> Free : Maintenance completed
