@@ -1,0 +1,6 @@
+,Classroom,Lab,Library,Cafeteria,Outdoor
+Classroom,0.6,0.1,0.1,0.1,0.1
+Lab,0.2,0.5,0.1,0.1,0.1
+Library,0.3,0.1,0.4,0.1,0.1
+Cafeteria,0.4,0.1,0.1,0.3,0.1
+Outdoor,0.4,0.1,0.15,0.15,0.2
