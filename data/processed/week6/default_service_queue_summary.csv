@@ -1,0 +1,3 @@
+service,seed,simulation_minutes,arrivals,rejected_arrivals,mean_queue_length_time_average,maximum_queue_length,server_utilization,mean_waiting_time,data_kind
+cafeteria,6201,630,385,0,0.3690905373827206,13,0.23721610690510425,NOT_CALCULATED: queue discipline is not specified,SIMULATED_FROM_DEFAULT_QUEUE_PARAMETERS
+printing,6202,630,242,3,1.522513911669828,9,0.731105663358672,NOT_CALCULATED: queue discipline is not specified,SIMULATED_FROM_DEFAULT_QUEUE_PARAMETERS
