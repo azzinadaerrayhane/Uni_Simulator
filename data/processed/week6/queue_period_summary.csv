@@ -1,0 +1,7 @@
+period,service,mean_queue_length_sampled,maximum_queue_length
+morning,cafeteria,0.0,0
+morning,printing,0.7166666666666667,5
+lunch peak,cafeteria,1.8416666666666666,11
+lunch peak,printing,0.7916666666666666,6
+afternoon,cafeteria,0.014814814814814815,4
+afternoon,printing,2.5703703703703704,9

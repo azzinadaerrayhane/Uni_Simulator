@@ -1,0 +1,228 @@
+\documentclass[11pt,a4paper,oneside]{report}
+\usepackage[margin=2.4cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,booktabs,longtable,graphicx,float,xcolor,hyperref}
+\usepackage{enumitem}
+\hypersetup{colorlinks=true,linkcolor=blue!55!black,urlcolor=blue!55!black,citecolor=blue!55!black}
+\graphicspath{{../../results/figures/week2/}{../../results/figures/week3/}{../../results/figures/week4/}{../../results/figures/week5/}{../../results/figures/week6/}}
+\setlist{itemsep=2pt,topsep=4pt}
+\renewcommand{\arraystretch}{1.12}
+
+\title{\textbf{Simulating the Faculty}\\[0.5em]\large Final Modeling and Simulation Report}
+\author{Ketfi Rayene \and Azzi Nada Errayhane \and Abaoui Rihab}
+\date{Modeling and Simulation Project\\Academic year 2026--2027}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+This report consolidates the six-week study of student arrivals, movement, service use, room occupation, queues, and classroom air quality at a university faculty. The repository contains default inputs, synthetic samples, analytical queue results, a SimPy faculty model, and Week 5 experiments. Week 6 adds reproducible plots, a small local dashboard, confidence intervals from the existing scenario replications, a second-tool model specification, and presentation material. We distinguish default inputs, simulated outputs, group assumptions, and actual measurements. No campus measurement file is present, and the external JMT model has not been executed. The dashboard also documents what the Week 4 model does not represent: amphitheater assignments, physical room assignments, and enforced classroom or library capacities. Recommendations are therefore conditional on model limitations and should be checked against campus observations before operational use.
+\end{abstract}
+
+\tableofcontents
+\clearpage
+
+\chapter{Introduction and study objectives}
+The faculty is represented as a time-varying system. Students enter, attend sessions or visit services, and leave. Teachers and facilities are part of the project description, though the Week 4 simulator does not simulate teacher movements. The administration's questions concern how many students are present, which services become congested, how alternative resource settings affect performance, and whether classroom ventilation can meet a CO$_2$ target.
+
+The study follows a model-building sequence. Week 1 defines the system and its assumptions. Week 2 examines input distributions, piecewise arrival rates, and a location Markov chain. Week 3 derives queueing and Petri-net reference models. Week 4 implements a discrete-event simulator and a separate classroom CO$_2$ model. Week 5 studies replications, warm-up, validation, scenarios, and sensitivity. Week 6 makes those outputs easier to review and records a comparison plan for a second simulation tool.
+
+The report answers these questions with the evidence available in the repository:
+\begin{itemize}
+  \item What daily arrival and service assumptions drive the model?
+  \item What queue performance does the analytical model predict, and how does the Python validation compare?
+  \item How do the recorded Week 5 scenarios change selected performance measures?
+  \item What can the existing model support in an occupancy dashboard, and which room measures are not represented?
+  \item What is needed to finish a reproducible external-tool comparison?
+\end{itemize}
+
+All results in this report are simulation or analytical outputs. They are not observations of actual campus operations. The input data file explicitly describes its values as project defaults, and the measurement template contains headers only.
+
+\chapter{System description and modeling assumptions}
+The project day runs from 07:30 to 18:00, a 630-minute horizon. The default population is 1,200 enrolled students and 80 teachers. The default facilities are four amphitheaters with 200 seats each, 12 classrooms with 40 seats each, three computer laboratories with 30 computers each, a library with 80 seats, a cafeteria with three counters, and one printer.
+
+The six entrance arrival rates are 15, 3, 4, 3, 5, and 1 students/minute over the consecutive periods in Table~\ref{tab:arrivals}. Their expected total is 2,160 entrance-arrival events. This is not a distinct-person count. Re-entry is allowed, so total daily entrance events can exceed the enrolled population. Movement inside the faculty is not a new entrance event.
+
+The Week 2 location process has states Classroom (C), Lab (L), Library (B), Cafeteria (F), and Outdoor (O), updated every 30 minutes. The Week 4 student process uses this chain outside scheduled class periods. The default cafeteria rates are listed separately in the CSV. Their relationship to Markov-chain movement is not resolved; Week 6 shows a separate service-only queue trace and does not combine these rates into a single population stream.
+
+The model is stochastic and time-varying. Students' stay duration is represented using a normal default with a five-hour mean and 1.5-hour standard deviation, with values below one hour redrawn in the Week 4 code. The Week 4 model chooses each of six sessions independently with probability 0.5, uses a default Markov matrix, and starts students outdoors. These choices are group assumptions in code, not measured schedules.
+
+Important scope limits are retained rather than hidden. Teachers are not simulated. Classroom and library capacities are not enforced. Students are not assigned to named classrooms or amphitheaters, and amphitheaters are not a separate location state. Lab computer use is tracked through an aggregate resource; the number of students in the Lab location state can exceed the number of computers in use. These limits prevent interpreting every location count as a physical room occupancy percentage.
+
+\chapter{Input data and stochastic models}
+\section{Entrance arrivals}
+The default rates imply the expected arrivals in Table~\ref{tab:arrivals}. The expected count is calculated by rate multiplied by period duration. In the generated Week 2 synthetic interarrival file, the six period sample counts sum to 2,154, which differs from the expectation as expected for a random sample. This file is synthetic, not measured campus data.
+
+\begin{table}[H]\centering
+\caption{Default student entrance rates and expected events.}\label{tab:arrivals}
+\begin{tabular}{lrrr}\toprule
+Period & Duration (min) & Rate (students/min) & Expected events\\\midrule
+07:30--08:00 & 30 & 15 & 450\\
+08:00--09:30 & 90 & 3 & 270\\
+09:30--11:20 & 110 & 4 & 440\\
+11:20--13:00 & 100 & 3 & 300\\
+13:00--14:40 & 100 & 5 & 500\\
+14:40--18:00 & 200 & 1 & 200\\\midrule
+Total & 630 & -- & 2,160\\\bottomrule
+\end{tabular}
+\end{table}
+
+Week 2 generates exponential interarrival times under a piecewise-constant Poisson rate. Its fitted exponential goodness-of-fit results do not reject the exponential hypothesis at the recorded 5\% level for any of the six periods. A non-rejection is not proof that the input law is true; it only means these tests did not detect a significant disagreement in these generated samples.
+
+\section{Cafeteria and printer defaults}
+The cafeteria defaults are three counters, an arrival rate of 2 students/minute from 11:30 to 13:30 and 0.3/minute outside that window, with exponential service of mean 1.2 minutes. The printer defaults are one printer, an independent arrival rate of 0.4 jobs/minute, exponential service of mean two minutes, and a total system capacity of 10 jobs including those in service. The default file does not state a printer queue discipline. Week 3 explicitly uses FIFO for its cafeteria M/M/c analysis.
+
+The Week 4 integrated model does not implement an independent 0.4-job/minute printer source. It starts a print job with probability 0.015 at a student movement step. Week 5 scenario outputs inherit that Week 4 rule. We preserve and label these existing outputs, but printer scenario metrics are not presented as if they came from the independent default stream. Week 5's separate printer validation does use an independent 0.4-job/minute stream.
+
+\section{Student movement}
+The default Markov transition matrix has five locations and one transition every 30 minutes. The matrix is irreducible and aperiodic, and Week 2 computes distributions from an all-Outdoor initial state and the stationary distribution. Its stationary Library probability is approximately 0.1508, corresponding to about 135.7 of 900 students in that theoretical stationary calculation. This is an analytical chain result, not a campus count. The transition probabilities themselves are project defaults, not measurements.
+
+\chapter{Analytical models}
+The Week 3 queue calculations provide reference values under constant-rate, exponential-service assumptions. They do not reproduce the complete time-varying faculty day.
+
+For the cafeteria at the noon peak, the M/M/3 model uses arrival rate 2/minute, mean service 1.2 minutes, and three counters. It gives utilization 0.80, probability of waiting about 0.647, mean queue length about 2.589, mean waiting time about 1.294 minutes, and mean system time about 2.494 minutes. Three counters are the smallest tested count meeting the Week 3 target of less than two minutes mean waiting time.
+
+For printing, the M/M/1/10 model uses arrival 0.4 jobs/minute and service rate 0.5/minute. It predicts a rejection probability of about 0.0235, throughput about 0.3906 jobs/minute, mean system time about 7.594 minutes, and mean waiting time about 5.594 minutes. Week 3 finds a capacity of 14 jobs would be needed to reduce the modeled rejection probability below one percent; the supplied default capacity remains 10.
+
+For free-access computers, Week 3 applies Erlang B to a common pool of 30, 60, or 90 computers. The model estimates a blocking probability of about 2.47\% for 30 computers. The common-pool assumption is explicitly identified as an assumption in the Week 3 report.
+
+The Petri net represents an open/free-access/draining/session cycle for one lab and synchronizes session start with technician availability. Its stochastic extension adds assumed transition rates. These rates and the resulting long-run session fraction are model outputs dependent on those assumptions; they are not observed schedules.
+
+\chapter{Simulator architecture and implementation}
+Week 4 uses SimPy process interaction. A source creates students under the time-varying entrance rates. Student processes choose session participation and follow the Markov chain between scheduled sessions. The model has a cafeteria resource, a printer resource, and aggregate lab computer resources. A monitor records counts by the five modeled locations at one-minute intervals. The simulator uses the repository's linear congruential generator (LCG) for arrivals, stays, state choices, and service times.
+
+The one-day base run recorded in the Week 4 report (seed 2026) produced 2,122 entrance events, 1,473 departures, and 649 students present at the end; conservation holds because arrivals equal departures plus ending presence. The reported peak presence was 1,221. The run served 393 cafeteria customers with mean wait 0.80 minutes. It created 254 printer jobs, of which 19 were rejected, under the Week 4 student-step job rule. These are single-run simulated values.
+
+The air-quality submodel is separate from student movement. For 40 students in a 200 m$^3$ classroom, it uses CO$_2$ generation 0.018 m$^3$/student/hour and outdoor concentration 420 ppm. The code compares Euler, RK4, and the exact solution over a 90-minute class. The Week 4 report estimates minimum ventilation near 1,242 m$^3$/hour to remain under 1,000 ppm at session end. This is based on the stated model and inputs, not a campus measurement.
+
+\chapter{Verification and validation}
+Week 4 verifies a small service trace against a hand calculation and checks conservation in the full day. Week 5's validation experiment isolates cafeteria and printer queues under constant-rate M/M assumptions. It uses 20 independent replications, a warm-up period of 1,000 minutes, and a 5,000-minute observation period.
+
+\begin{table}[H]\centering\small
+\caption{Week 5 Python queue validation against Week 3 analytical values.}\label{tab:validation}
+\begin{tabular}{lrrrr}\toprule
+Measure & Python mean & 95\% CI & Analytical & In interval?\\\midrule
+Cafeteria mean wait (min) & 1.3012 & [1.1975, 1.4050] & 1.2944 & Yes\\
+Cafeteria system time (min) & 2.5046 & [2.3974, 2.6118] & 2.4944 & Yes\\
+Printer rejection probability & 0.0200 & [0.0169, 0.0230] & 0.0235 & No\\
+Printer throughput (jobs/min) & 0.3872 & [0.3830, 0.3914] & 0.3906 & Yes\\
+Printer system time (min) & 7.2344 & [7.0166, 7.4523] & 7.5942 & No\\
+Printer waiting time (min) & 5.2480 & [5.0450, 5.4510] & 5.5942 & No\\\bottomrule
+\end{tabular}
+\end{table}
+
+Three of six analytical values fall inside the reported intervals. The cafeteria comparisons agree with the reference within sampling uncertainty. The printer rejection, system-time, and waiting-time intervals do not contain the analytical values. Those differences warrant further review of the finite-capacity boundary, warm-up, observation window, and estimator implementation. We do not describe the printer validation as a complete pass.
+
+The project has no real campus measurement dataset. The Week 5 script checks for one and skips that comparison when it is absent. Consequently, the study has analytical validation but no empirical validation against campus observations.
+
+\chapter{Experiments and scenario results}
+Week 5 stores 20 independent replications for each recorded scenario. The confidence intervals in the dashboard and Table~\ref{tab:scenario} are Student-t intervals for scenario means, computed from the saved replication-level data. They quantify Monte Carlo uncertainty in the mean under each implemented scenario; they do not establish causal differences by themselves.
+
+\begin{table}[H]\centering\small
+\caption{Scenario means and 95\% intervals for selected measures.}\label{tab:scenario}
+\begin{tabular}{llrr}\toprule
+Scenario & Measure & Mean & 95\% CI\\\midrule
+Base & Cafeteria mean wait (min) & 0.739 & [0.639, 0.839]\\
+Extra counter & Cafeteria mean wait (min) & 0.385 & [0.330, 0.440]\\
+More students & Cafeteria mean wait (min) & 0.915 & [0.852, 0.977]\\
+One lab closed$^\dagger$ & Cafeteria mean wait (min) & 0.694 & [0.604, 0.784]\\
+Base & Printer mean wait (min)$^\ddagger$ & 6.620 & [6.105, 7.135]\\
+Extra counter & Printer mean wait (min)$^\ddagger$ & 6.795 & [6.252, 7.338]\\
+More students & Printer mean wait (min)$^\ddagger$ & 7.538 & [6.971, 8.104]\\
+One lab closed$^\dagger$ & Printer mean wait (min)$^\ddagger$ & 6.882 & [6.371, 7.393]\\\bottomrule
+\end{tabular}
+\end{table}
+\noindent $^\dagger$The Week 5 implementation subtracts one computer from aggregate capacity for this scenario, rather than closing a 30-computer lab. The results must not be interpreted as a true one-lab closure. $^\ddagger$These printer values inherit Week 4's student-step job-generation rule and do not represent the independent default 0.4 jobs/minute process.
+
+The recorded extra-counter scenario lowers the mean cafeteria wait relative to the base scenario. The more-students scenario raises cafeteria wait, printer wait, printer utilization, and lab losses in the recorded experiment. These are descriptive findings from the current scenario code. The lab-closure label is not valid for a 30-computer closure, and printer metrics inherit the job-process mismatch described above.
+
+Week 5 sensitivity outputs show that the largest tested range in mean cafeteria wait is associated with counter count (about 1.152 minutes across tested levels), followed by the student-arrival multiplier (about 0.494 minutes). For lab utilization, the largest tested range is associated with the arrival multiplier (about 0.096), followed by lab capacity multiplier (about 0.084). These are associations over the tested levels, not universal effects.
+
+\chapter{Week 6 dashboard}
+The dashboard is a simple local HTML page generated by Python and Matplotlib. It includes scenario and metric filters, plus queue summaries filterable by morning, lunch peak, and afternoon. It shows location counts for one reproducible Week 4 run, default service-only queue traces over the 630-minute day, and the Week 5 scenario confidence intervals. The CSVs retain seed and data-kind labels.
+
+\begin{figure}[H]\centering\includegraphics[width=\linewidth]{room_occupation.png}\caption{Week 4 location counts and capacity references. Physical room assignment is not modeled.}\end{figure}
+\begin{figure}[H]\centering\includegraphics[width=0.95\linewidth]{queue_evolution.png}\caption{Week 6 service-only queue traces using default arrival and service parameters.}\end{figure}
+
+The cafeteria trace uses the CSV peak and off-peak arrival rates and the exponential service mean, as a service-only queue experiment. The printer trace uses its independent default arrival process and finite capacity. The two are not coupled to the entrance stream or Markov movements because the relationship between the cafeteria rate and internal movement is unresolved. Mean waiting time is not reported in the service-only printer trace because its queue discipline is unspecified.
+
+\begin{table}[H]\centering
+\caption{One seeded service-only default queue run over 630 minutes.}\label{tab:service-trace}
+\begin{tabular}{lrrrrr}\toprule
+Service & Arrivals & Rejected & Mean queue & Maximum queue & Utilization\\\midrule
+Cafeteria (seed 6201) & 385 & 0 & 0.369 & 13 & 23.7\%\\
+Printer (seed 6202) & 242 & 3 & 1.523 & 9 & 73.1\%\\\bottomrule
+\end{tabular}
+\end{table}
+These are single-run simulated outputs, not expected values or confidence intervals. Queue length and utilization follow directly from the modeled state. Waiting-time estimates are omitted because a queue discipline is not supplied for printing.
+
+The dashboard's scenario intervals reuse the saved Week 5 scenario replications. Its location chart cannot provide amphitheater occupancy, occupancy by named room, or a validated percentage of classroom/library capacity. The Week 4 model does not enforce those capacities. It shows nominal capacity references and explicitly labels demand-to-capacity ratios as such. Cafeteria counter use is distinct from cafeteria room occupancy.
+
+\chapter{Comparison with another simulation tool}
+The project guide asks for one service to be modeled in another tool such as JMT. JMT is not installed in the available environment. Therefore, no external model run, screenshot, or output is claimed. The repository includes \texttt{docs/week6/second\_tool\_comparison.md}, a reproducible M/M/3 cafeteria setup specification with the documented rate, service law, counter count, and FIFO assumption from the Week 3 analysis.
+
+The saved Python validation result is compared with Week 3 analytical values in \texttt{data/processed/week6/python\_validation\_vs\_analytical.csv}. This is a Python-versus-analytical comparison, not a second-tool comparison. A fair JMT comparison remains to be completed by entering the specified model, recording JMT's version and run settings, and exporting its results. Its likely benefit is graphical model construction and native queue measures; Python's benefit is direct connection to the faculty simulator and repository scripts. A measured comparison of effort and outputs cannot be made before JMT is actually run.
+
+\chapter{Recommendations and limitations}
+The existing experiments support cautious recommendations rather than direct operational instructions:
+\begin{itemize}
+  \item The extra-counter experiment is associated with lower cafeteria waiting time. Confirm the result with campus service observations and a properly integrated cafeteria arrival model before recommending a staffing change.
+  \item The +20\% arrival scenario increases several recorded congestion measures. Capacity planning should include uncertainty and the model's omitted room assignment rules.
+  \item The printer needs a separate independent arrival process in the integrated faculty model if the default 0.4 jobs/minute is to be represented. Current Week 4/5 scenario printer results should not be used as estimates for that default process.
+  \item Correct the Week 5 one-lab-closed scenario before interpreting closure effects. A closure should remove the capacity of one 30-computer lab, not one computer.
+  \item Collect actual entrance, cafeteria service, lab, and library observations. Do not use synthetic records as measured data.
+\end{itemize}
+
+The main limitations are lack of empirical observations, no teacher behavior, no room-level or amphitheater assignments, unenforced classroom/library capacity, a difference between printer defaults and the integrated simulator, and the invalid lab-closure scenario implementation. The independent service traces are useful for queue illustration but do not resolve how internal student movements create cafeteria arrivals. The external JMT comparison and report logbook also remain incomplete.
+
+\chapter{Conclusion}
+Week 6 consolidates actual Week 5 scenario replications, creates reproducible Week 6 figures and queue traces, and provides a local dashboard with clear data limitations. It does not convert model counts into unsupported physical room occupancy claims. Existing analytical validation supports the cafeteria queue model more closely than the printer time measures, and scenario output reveals implementation issues that must be corrected before operational interpretation.
+
+The project is reproducible from the repository commands in Appendix~\ref{app:run}. Before final submission, the group should run the cafeteria specification in JMT, add real logbook entries, collect or explicitly note unavailable campus observations, and decide how to reconcile the cafeteria default rates with the 30-minute movement chain. The results should be presented as model-based evidence with the stated limits.
+
+\appendix
+\chapter{Reproduction instructions}\label{app:run}
+From the repository root, install the declared dependencies in a virtual environment using the README setup. Then run:
+\begin{verbatim}
+python -m src.week6.run_week6
+\end{verbatim}
+This regenerates the instrumented Week 4 location trace, default service-only queue traces, scenario confidence intervals, Matplotlib figures, dashboard HTML, and the Python-versus-analytical table. Open \texttt{docs/week6/dashboard.html} in a browser. The dashboard is a local static page and needs no web service.
+
+The core input files are \texttt{data/processed/week5/scenario\_metrics.csv}, \texttt{data/processed/week5/validation\_replications.csv}, Week 5's saved analysis outputs, and the Week 4 simulator and LCG. JMT is a manual external step. The report source is \texttt{docs/week6/week6.tex}; from \texttt{docs/week6}, compile it twice with \texttt{pdflatex -interaction=nonstopmode week6.tex} to resolve references. The current environment did not provide a LaTeX compiler, so a compiled PDF is not included by this implementation.
+
+\chapter{Additional scenario interval interpretation}
+For an independent replication metric $X_1,\ldots,X_n$, this report uses the sample mean $\bar X$, sample standard deviation $s$, and Student-t interval
+\[
+\bar X \pm t_{0.975,n-1}\frac{s}{\sqrt{n}}.
+\]
+The interval represents uncertainty in the estimated scenario mean under the replication design. It does not represent the range of individual students' waits, and it does not by itself provide a formal test of a difference between two scenarios. Scenario comparisons should also consider model validity, matched seeds, and the precise configuration change.
+
+The scenario CSV records 20 replications per scenario. The Week 6 interval CSV includes the sample standard deviation, confidence level, lower and upper bounds, and half-width for every scenario/metric combination. These values can be filtered in the dashboard or regenerated from the saved data.
+
+\chapter{Group logbook template}
+No completed project logbook was available in the repository. The entries below are intentionally blank and must be filled by the group from its own records; no work hours or contribution claims are invented.
+
+\begin{longtable}{p{3cm}p{4cm}p{5.2cm}p{2cm}}
+\toprule
+Date & Group member & Work completed & Hours\\\midrule
+\endhead
+To be completed & Ketfi Rayene & To be completed from group records & --\\
+To be completed & Azzi Nada Errayhane & To be completed from group records & --\\
+To be completed & Abaoui Rihab & To be completed from group records & --\\
+\bottomrule
+\end{longtable}
+
+\begin{thebibliography}{9}
+\bibitem{projectguide} G. Khababa, \emph{Modeling and Simulation Project: Simulating the Faculty}, course project guide, academic year 2026--2027, especially Week 6 and final report structure.
+\bibitem{repository} Uni\_Simulator project repository, Weeks 1--5 source, reports, and saved outputs listed in the reproduction instructions.
+\bibitem{week1} \texttt{WEEK01/description.md} and \texttt{data/raw/faculty\_default\_data.csv}, system defaults and scope.
+\bibitem{week2} \texttt{src/week2/} and \texttt{results/figures/week2/}, synthetic input analysis and Markov chain results.
+\bibitem{week3} \texttt{src/week3/week3.py} and \texttt{docs/week3/week3.tex}, analytical queue and Petri net models.
+\bibitem{week4} \texttt{src/week4/} and \texttt{docs/week4/week4.tex}, LCG, faculty simulator, and CO$_2$ model.
+\bibitem{week5} \texttt{src/week5/}, \texttt{data/processed/week5/}, and \texttt{results/figures/week5/}, replications and experiment analysis.
+\end{thebibliography}
+
+\end{document}
